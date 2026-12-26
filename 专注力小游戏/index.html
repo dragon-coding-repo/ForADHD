@@ -194,7 +194,7 @@ function newSession(gameId){
   startGame(gameId);
   S.tick=setInterval(()=>{ const left=S.endsAt-Date.now();
     const bar=document.getElementById("timefill");
-    if(bar) bar.style.width=Math.max(0,Math.min(100,left/(G.sessionMin*600)*10))+"%";
+    if(bar) bar.style.width=Math.max(0,Math.min(100,left/(G.sessionMin*600)))+"%";
     if(left<=0) endSession(); },1000);
 }
 function sessionLeftMin(){ return Math.max(0,Math.ceil((S.endsAt-Date.now())/60000)); }
@@ -521,7 +521,8 @@ function claim(){
   const h=G.history[0]; if(!h||h.claimed) return;
   let app=null; try{ app=JSON.parse(localStorage.getItem(APPKEY)); }catch(e){}
   if(!app || typeof app!=="object" || !("goals" in app)){ toast("先打开一次「ADHD家庭助手」再领星哦"); return; }
-  app.bonusStars=(app.bonusStars||[]).concat([{ts:Date.now(),amount:h.stars,src:"专注力小游戏"}]);
+  if(!(app.bonusStars||[]).some(b=>b.session===h.id))
+    app.bonusStars=(app.bonusStars||[]).concat([{ts:Date.now(),amount:h.stars,src:"专注力小游戏",session:h.id}]);
   try{ localStorage.setItem(APPKEY,JSON.stringify(app)); }catch(e){ toast("保存失败"); return; }
   h.claimed=true; G.claimed+=h.stars; save();
   sWIN(); toast(`已领取 ${h.stars} 颗星,去家庭助手看看吧!`);

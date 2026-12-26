@@ -14,8 +14,8 @@
 .balance .num { font-size: 88rpx; font-weight: 800; line-height: 1.1; }
 .balance .unit { font-size: 32rpx; font-weight: 400; color: #9DC9BE; margin-left: 8rpx; }
 .balance .lbl { font-size: 26rpx; color: #9DC9BE; margin-top: 4rpx; }
-.balance .split { display: flex; gap: 44rpx; margin-top: 24rpx; font-size: 25rpx; color: #BFE0D7; }
-.balance .split b { color: #fff; font-size: 30rpx; display: block; }
+.balance .split { display: flex; justify-content: space-between; margin-top: 24rpx; font-size: 25rpx; color: #BFE0D7; }
+.balance .split .stat { color: #fff; font-size: 30rpx; display: block; }
 
 .srow { display: flex; align-items: center; gap: 24rpx; padding: 20rpx 4rpx; border-bottom: 1rpx solid #E3E9E6; }
 .srow:last-child { border-bottom: none; }
@@ -30,8 +30,15 @@
 
 .mask { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(10, 30, 26, 0.55); z-index: 50; display: none; align-items: flex-end; }
 .mask.on { display: flex; }
-.sheet { background: #fff; width: 100%; border-radius: 40rpx 40rpx 0 0; padding: 40rpx 36rpx 80rpx; }
+.sheet { max-height: 94vh; overflow-y: auto; background: #fff; width: 100%; border-radius: 40rpx 40rpx 0 0; padding: 40rpx 36rpx 80rpx; }
 .grab { width: 80rpx; height: 8rpx; border-radius: 6rpx; background: #D8DFDC; margin: 0 auto 28rpx; }
 .sheet-title { font-size: 36rpx; font-weight: 700; text-align: center; margin-bottom: 20rpx; }
 .timer-num { font-size: 128rpx; font-weight: 800; text-align: center; color: #0E332E; }
 .timer-sub { text-align: center; color: #68766F; font-size: 26rpx; margin-bottom: 24rpx; }
+
+.launch { display: flex; gap: 16rpx; margin: 24rpx; }
+.launch button { flex: 1; padding: 26rpx 0; border: 2rpx solid #DCEAE4; background: white; border-radius: 28rpx; font-size: 28rpx; font-weight: bold; color: #0E332E; }
+.launch-icon { margin: 0 auto 14rpx; width: 68rpx; line-height: 68rpx; border-radius: 24rpx; color: #166650; background: #DEF1E9; font-size: 38rpx; }
+.launch-icon.warm { color: #AF512C; background: #FFF0E4; font-size: 46rpx; }
+.launch-icon.blue { color: #3E5F99; background: #E9EEFC; }
+.hint { margin-top: 8rpx; color: #576963; font-size: 24rpx; font-weight: 400; }

@@ -1,0 +1,24 @@
+<view class="flow" wx:if="{{report}}">
+  <view class="card">
+    <view class="card-title">选择报告内容</view>
+    <view class="sub">只导出下方预览。可先回到周报保存今天的回顾。请核对隐私信息并妥善保管文件。</view>
+    <view class="chips">
+      <button wx:for="{{sections}}" wx:key="key" data-key="{{item.key}}" bindtap="toggle"
+        class="chip {{enabled[item.key] ? 'sel' : ''}}">{{enabled[item.key] ? '✓ ' : ''}}{{item.label}}</button>
+    </view>
+    <view class="btnrow">
+      <button class="btn" disabled="{{!report.blocks.length || busy}}" bindtap="exportPdf">{{busy ? "生成中" : "导出 PDF"}}</button>
+      <button class="btn plain" disabled="{{!report.blocks.length}}" bindtap="copy">复制文字版</button>
+    </view>
+  </view>
+  <view class="card">
+    <view class="card-title">{{report.title}}</view><view class="sub">{{report.range}}</view>
+    <block wx:for="{{report.blocks}}" wx:for-item="block" wx:key="title">
+      <view class="heading">{{block.title}}</view>
+      <view class="note" wx:for="{{block.lines}}" wx:key="i">{{item.value}}</view>
+    </block>
+    <view class="note" wx:if="{{!report.blocks.length}}">请至少选择一项内容</view>
+    <view class="sub">{{report.disclaimer}}</view>
+  </view>
+  <canvas type="2d" id="reportSheet" style="position:fixed;left:-1400px;top:0;width:595px;height:842px"></canvas>
+</view>

@@ -2,10 +2,11 @@
 const { JSDOM } = require("jsdom");
 const fs = require("fs");
 const path = require("path");
+const inlineScripts = html => html.replace(/<script src="([^"]+\.js)"><\/script>/g,
+  (_, name) => "<script>" + fs.readFileSync(path.resolve(__dirname, "../ADHD家庭助手", name), "utf8") + "</script>");
 
-const GAME_HTML = fs.readFileSync("/home/ubuntu/adhd_build/game/index.html", "utf-8");
-const APP_HTML = fs.readFileSync("/home/ubuntu/adhd_build/app/index.html", "utf-8");
-const APP_DATA = fs.readFileSync("/home/ubuntu/adhd_build/app/app_data.js", "utf-8");
+const GAME_HTML = fs.readFileSync(path.join(__dirname,"../专注力小游戏/index.html"), "utf-8");
+const APP_HTML = fs.readFileSync(path.join(__dirname,"../ADHD家庭助手/index.html"), "utf-8");
 
 let pass = 0, fail = 0;
 const T = (n, c, x) => { if (c) { pass++; console.log("  ✓ " + n); } else { fail++; console.log("  ✗ FAIL: " + n + (x ? " | " + x : "")); } };
@@ -21,7 +22,7 @@ function bootGame(storage) {
   return dom.window;
 }
 function bootApp(storage) {
-  const html = APP_HTML.replace('<script src="app_data.js"></script>', "<script>" + APP_DATA + "</script>");
+  const html = inlineScripts(APP_HTML);
   const dom = new JSDOM(html, {
     url: "http://localhost:8734/app/index.html",
     runScripts: "dangerously", pretendToBeVisual: true,

@@ -1,5 +1,6 @@
 const store = require("../../utils/store.js");
 const audio = require("../../utils/audio.js");
+const family = require("../../utils/family.js");
 const WD = ["一", "二", "三", "四", "五", "六", "日"];
 
 Page({
@@ -18,18 +19,16 @@ Page({
   refresh() {
     const S = this.S;
     const wk = this.data.week;
-    const mon = store.monday(new Date(wk));
     const isCur = wk === store.weekKey();
     const fut = WD.map((_, i) => {
-      const d = new Date(mon); d.setDate(d.getDate() + i);
-      return isCur && d > new Date();
+      return family.offset(wk, i) > store.todayKey();
     });
     const wkChecks = S.checks[wk] || {};
     const goals = S.goals.filter(g => !g.archived);
     let weekTotal = 0;
     const rows = goals.map(g => {
       const arr = wkChecks[g.id] || [];
-      const cells = arr.map(Boolean);
+      const cells = WD.map((_, i) => !!arr[i]);
       const sum = cells.filter(Boolean).length;
       weekTotal += sum;
       return { id: g.id, name: g.name, cells, sum };
@@ -47,9 +46,7 @@ Page({
 
   shiftWeek(e) {
     const n = Number(e.currentTarget.dataset.n);
-    const d = store.monday(new Date(this.data.week));
-    d.setDate(d.getDate() + 7 * n);
-    const k = store.todayKey(d);
+    const k = family.offset(this.data.week, 7 * n);
     if (k > store.weekKey()) return;
     this.setData({ week: k });
     this.refresh();
@@ -63,7 +60,7 @@ Page({
     const w = this.S.checks[wk] || (this.S.checks[wk] = {});
     const arr = w[gid] || (w[gid] = [false, false, false, false, false, false, false]);
     arr[dow] = !arr[dow];
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     audio.star();
     audio.vibrate("light");
     this.refresh();
@@ -74,7 +71,7 @@ Page({
     const v = (this.data.newGoal || "").trim();
     if (!v) return;
     this.S.goals.push({ id: store.uid(), name: v });
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     this.setData({ newGoal: "" });
     wx.showToast({ title: "目标已添加", icon: "none" });
     this.refresh();
@@ -90,13 +87,13 @@ Page({
           if (!res.confirm) return;
           this.S.goals = this.S.goals.filter(x => x.id !== id);
           for (const w in this.S.checks) delete this.S.checks[w][id];
-          store.saveApp(this.S);
+          if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
           this.refresh();
         },
       });
     } else {
       g.archived = true;
-      store.saveApp(this.S);
+      if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
       this.refresh();
     }
   },
@@ -106,9 +103,9 @@ Page({
   addReward() {
     const n = (this.data.newReward || "").trim();
     const c = parseInt(this.data.newRewardCost, 10);
-    if (!n || !(c > 0)) { wx.showToast({ title: "请填写奖励名称和星星数", icon: "none" }); return; }
+    if (!n || !(c > 0) || !Number.isSafeInteger(c)) { wx.showToast({ title: "请填写奖励名称和星星数", icon: "none" }); return; }
     this.S.rewards.push({ id: store.uid(), name: n, cost: c });
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     this.setData({ newReward: "", newRewardCost: "" });
     wx.showToast({ title: "奖励已加入菜单", icon: "none" });
     this.refresh();
@@ -120,7 +117,7 @@ Page({
     if (store.balance(this.S) < r.cost) { wx.showToast({ title: "星星还不够,继续加油", icon: "none" }); return; }
     r.done = true;
     this.S.redemptions.push({ ts: Date.now(), id, name: r.name, cost: r.cost });
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     audio.win();
     wx.showToast({ title: "已兑换:" + r.name, icon: "none" });
     this.refresh();
@@ -131,7 +128,7 @@ Page({
     if (!r) return;
     r.done = false;
     this.S.redemptions = this.S.redemptions.filter(x => x.id !== id);
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     this.refresh();
   },
 });

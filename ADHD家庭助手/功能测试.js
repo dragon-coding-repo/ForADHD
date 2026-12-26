@@ -2,12 +2,13 @@
 const { JSDOM } = require("jsdom");
 const fs = require("fs");
 const path = require("path");
+const inlineScripts = html => html.replace(/<script src="([^"]+\.js)"><\/script>/g,
+  (_, name) => "<script>" + fs.readFileSync(path.resolve(__dirname, "../ADHD家庭助手", name), "utf8") + "</script>");
 
 async function main() {
 
-const APP = "/home/ubuntu/adhd_build/app";
+const APP = __dirname;
 const html = fs.readFileSync(path.join(APP, "index.html"), "utf-8");
-const dataJs = fs.readFileSync(path.join(APP, "app_data.js"), "utf-8");
 
 let pass = 0, fail = 0;
 function T(name, cond, extra) {
@@ -17,7 +18,7 @@ function T(name, cond, extra) {
 
 function boot(storage) {
   // inline app_data.js so jsdom (runScripts:dangerously) executes everything like a real browser
-  const html2 = html.replace('<script src="app_data.js"></script>', "<script>" + dataJs + "</script>");
+  const html2 = inlineScripts(html);
   const dom = new JSDOM(html2, {
     url: "http://localhost:8734/index.html",
     runScripts: "dangerously",

@@ -10,13 +10,18 @@
   <view class="num">{{bal}}<text class="unit">颗星</text></view>
   <view class="lbl">当前可用星星</view>
   <view class="split">
-    <view><b>{{starN}}</b>目标打卡</view>
-    <view><b>{{bonusN}}</b>游戏奖励</view>
-    <view><b>{{spentN}}</b>已兑换</view>
-    <view><b>{{doneToday}}/{{total}}</b>今日目标</view>
+    <view><text class="stat">{{starN}}</text>目标打卡</view>
+    <view><text class="stat">{{bonusN}}</text>游戏奖励</view>
+    <view><text class="stat">{{spentN}}</text>已兑换</view>
+    <view><text class="stat">{{doneToday}}/{{total}}</text>今日目标</view>
   </view>
 </view>
 
+<view class="launch">
+  <button bindtap="goTask"><view class="launch-icon">▶</view>作业闯关<view class="hint">{{taskHint}}</view></button>
+  <button bindtap="goAid"><view class="launch-icon warm">♡</view>情境急救箱<view class="hint">现在怎么说</view></button>
+  <button bindtap="goGrowth"><view class="launch-icon blue">▥</view>成长周报<view class="hint">含复诊报告</view></button>
+</view>
 <view class="card">
   <view class="card-title">今日目标 <text class="card-more" bindtap="goCheckin">去打卡 ›</text></view>
   <view wx:if="{{!goals.length}}" class="empty">还没有目标,去"打卡"里添加一个吧</view>

@@ -1,0 +1,54 @@
+<view class="flow">
+  <block wx:if="{{!task}}">
+    <view class="card encouragement" wx:if="{{recent.length && recent[0].date === today}}">
+      <view class="card-title">每一步都做完了！</view>
+      「{{recent[0].title}}」完成了 {{recent[0].count}} 步。
+      <button class="btn plain" bindtap="checkin">去打卡，肯定今天的努力</button>
+    </view>
+    <view class="card">
+      <view class="card-title">今天想完成什么？</view>
+      <view class="chips"><button class="chip" wx:for="{{examples}}" wx:key="title" data-i="{{index}}" bindtap="fill">{{item.title}}</button></view>
+      <view class="field"><view class="field-label">任务名称</view>
+        <input class="input" value="{{title}}" maxlength="40" data-key="title" bindinput="input" placeholder="例如，数学练习" />
+      </view>
+      <view class="field"><view class="field-label">每行一小步，可点上面的例子开始</view>
+        <textarea class="input steps" value="{{steps}}" maxlength="1464" data-key="steps" bindinput="input" placeholder="打开练习本，下一行写第二步"></textarea>
+      </view>
+      <view class="field"><view class="field-label">预计总用时（分钟，可不填）</view>
+        <input class="input" type="number" value="{{estimate}}" maxlength="3" data-key="estimate" bindinput="input" placeholder="例如，20" />
+      </view>
+      <view class="card-title">每轮专注多久？</view>
+      <view class="chips"><button class="chip {{minutes === item ? 'sel' : ''}}" wx:for="{{presets}}" wx:key="*this" data-m="{{item}}" bindtap="choose">{{item}} 分</button></view>
+      <view class="sub">每轮到时自动休息 5 分钟，准备好再继续。任务进度保存在本机。</view>
+      <button class="btn" data-action="create" bindtap="act">开始闯关</button>
+    </view>
+    <view class="card" wx:if="{{recent.length}}">
+      <view class="card-title">最近完成</view>
+      <view wx:for="{{recent}}" wx:key="i">{{item.title}}<view class="sub">{{item.date}} · {{item.count}} 步 · {{item.spent}}</view></view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="card center">
+      <view class="muted small">{{task.title}} · 第 {{task.index+1}} / {{task.count}} 步</view>
+      <view class="prog"><view class="prog-fill" style="width:{{task.pct}}%"></view></view>
+      <view class="step-name">{{task.step}}</view>
+      <view>{{task.caption}}</view><view class="clock">{{task.time}}</view>
+      <view class="sub">{{task.detail}}</view>
+      <view class="btnrow">
+        <button class="btn plain" data-action="toggle" bindtap="act">{{task.button}}</button>
+        <button class="btn" data-action="done" bindtap="act">我完成了！</button>
+      </view>
+      <button wx:if="{{task.count < 24}}" class="text-action" bindtap="splitBox">有点难，帮我拆小</button>
+      <view class="field" wx:if="{{splitOpen}}">
+        <view class="field-label">把当前一步拆成至少两步，每行一步</view>
+        <textarea class="input" value="{{parts}}" maxlength="1464" data-key="parts" bindinput="input"></textarea>
+        <button class="btn plain" data-action="split" bindtap="act">换成这几步</button>
+      </view>
+    </view>
+    <view class="card">
+      <view class="card-title">全部步骤</view>
+      <view class="step {{index === task.index ? 'current' : ''}}" wx:for="{{task.steps}}" wx:key="i">{{item.done ? "✓" : index + 1}}　{{item.title}}</view>
+      <button class="text-action danger" data-action="discard" bindtap="act">放弃这份任务</button>
+    </view>
+  </block>
+</view>

@@ -18,14 +18,14 @@ Page({
     const group = (list) => {
       const byDate = {};
       list.forEach(x => {
-        const d = store.todayKey(new Date(x.ts));
+        const d = x.date || store.todayKey(new Date(x.ts));
         (byDate[d] = byDate[d] || []).push(x);
       });
       return Object.keys(byDate).sort().reverse().slice(0, 7).map(d => ({
         date: d,
         items: byDate[d].slice().reverse().map(x => ({
           id: x.id,
-          time: String(new Date(x.ts).getHours()).padStart(2, "0") + ":" + String(new Date(x.ts).getMinutes()).padStart(2, "0"),
+          time: x.date ? x.time : String(new Date(x.ts).getHours()).padStart(2, "0") + ":" + String(new Date(x.ts).getMinutes()).padStart(2, "0"),
           behavior: x.behavior, scene: x.scene || "",
           neg: store.BEH_NEG.indexOf(x.behavior) >= 0,
           response: x.response || "", note: x.note || "",
@@ -58,7 +58,7 @@ Page({
       id: store.uid(), ts: Date.now(), scene: s.scene, behavior: s.behavior,
       response: s.response, note: this.data.note || "",
     });
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     audio.ok();
     this.setData({ sel: { scene: "", behavior: "", response: "" }, note: "" });
     wx.showToast({ title: "已记录 ✓", icon: "none" });
@@ -67,7 +67,7 @@ Page({
   delBehavior(e) {
     const id = e.currentTarget.dataset.id;
     this.S.behavior = this.S.behavior.filter(b => b.id !== id);
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     this.refresh();
   },
 
@@ -78,11 +78,11 @@ Page({
   saveMed() {
     const drug = (this.data.mDrug || "").trim();
     this.S.meds.push({
-      id: store.uid(), date: store.todayKey(), time: this.data.mTime,
+      id: store.uid(), ts: Date.now(), date: store.todayKey(), time: this.data.mTime,
       drug, appetite: this.data.mAppetite, note: (this.data.mNote || "").trim(),
     });
     this.S.medLast = { drug };
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     audio.ok();
     this.setData({ mNote: "" });
     wx.showToast({ title: "已记录 ✓", icon: "none" });
@@ -91,7 +91,7 @@ Page({
   delMed(e) {
     const id = e.currentTarget.dataset.id;
     this.S.meds = this.S.meds.filter(m => m.id !== id);
-    store.saveApp(this.S);
+    if (!store.saveApp(this.S)) { this.S = store.loadApp(); this.refresh(); return; }
     this.refresh();
   },
 });

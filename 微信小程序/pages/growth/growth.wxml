@@ -1,0 +1,47 @@
+<view class="flow" wx:if="{{stats}}">
+  <view class="card">
+    <view class="chips"><button wx:for="{{ranges}}" wx:key="*this" class="chip {{days === item ? 'sel' : ''}}" data-days="{{item}}" bindtap="period">近 {{item}} 天</button></view>
+    <view class="sub">{{stats.range}}</view>
+    <view class="card-title">目标打卡次数<text class="small muted">每 {{stats.size}} 天一栏</text></view>
+    <view class="bars">
+      <view wx:for="{{stats.bars}}" wx:key="date" class="center">
+        {{item.text}}<view class="bar" style="height:{{item.height * 2}}rpx"></view>{{item.date}}
+      </view>
+    </view>
+    <view class="metric muted"><text class="grow">家庭记录</text><text>前期</text><text>本期</text></view>
+    <view wx:for="{{stats.metrics}}" wx:key="name" class="metric">
+      <text class="grow">{{item.name}}</text><text>{{item.before}}</text><text class="now">{{item.now}}</text>
+    </view>
+    <view class="sub">{{stats.hint}}</view>
+    <view class="quote">{{stats.message}}</view>
+    <button class="btn" bindtap="visit">生成复诊报告</button>
+  </view>
+  <view class="card" wx:if="{{stats.goalRows.length}}">
+    <view class="card-title">各项目标打卡天数</view>
+    <view class="metric muted"><text class="grow">目标</text><text>前期</text><text>本期</text></view>
+    <view wx:for="{{stats.goalRows}}" wx:key="id" class="metric">
+      <text class="grow">{{item.name}}</text><text>{{item.before}}</text><text class="now">{{item.now}}</text>
+    </view>
+  </view>
+  <view class="card" wx:if="{{stats.patterns.length}}">
+    <view class="card-title">行为记录时段</view>
+    <view class="rowitem" wx:for="{{stats.patterns}}" wx:key="name">
+      <view class="grow">{{item.name}}<view class="t2">{{item.text}}</view></view>
+    </view>
+    <view class="sub">{{stats.context}}</view>
+  </view>
+  <view class="card">
+    <view class="card-title">今天的家庭回顾</view>
+    <view class="sub">按日期保存在本机，填写后请点保存。</view>
+    <view class="field" wx:for="{{fields}}" wx:key="key">
+      <view class="field-label">{{item.label}}</view>
+      <textarea class="input" value="{{draft[item.key] || ''}}" data-key="{{item.key}}" maxlength="300" bindinput="note"></textarea>
+    </view>
+    <button class="btn plain" bindtap="save">保存今天的回顾</button>
+  </view>
+  <view class="card" wx:if="{{stats.notes.length}}">
+    <view class="card-title">回顾记录</view>
+    <view class="note" wx:for="{{stats.notes}}" wx:key="*this">{{item}}</view>
+  </view>
+  <view class="foot">{{disclaimer}}</view>
+</view>

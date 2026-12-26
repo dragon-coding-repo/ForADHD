@@ -7,7 +7,11 @@
     "pages/games/games",
     "pages/game/game",
     "pages/parent/parent",
-    "pages/more/more"
+    "pages/more/more",
+    "pages/task/task",
+    "pages/aid/aid",
+    "pages/growth/growth",
+    "pages/visit/visit"
   ],
   "window": {
     "navigationBarBackgroundColor": "#0E332E",

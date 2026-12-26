@@ -1,0 +1,7 @@
+.bars { display: flex; justify-content: space-around; align-items: flex-end; margin: 36rpx 0 16rpx; font-size: 22rpx; color: #536961; }
+.bar { width: 32rpx; background: #32A189; border-radius: 10rpx 10rpx 0 0; margin: 8rpx auto; }
+.metric { display: flex; font-size: 28rpx; padding: 20rpx 0; border-bottom: 1rpx solid #E3E9E6; }
+.metric text { width: 172rpx; text-align: right; }
+.metric .grow { text-align: left; }
+.now { color: #177E6A; font-weight: bold; }
+.foot { margin: 24rpx; font-size: 25rpx; color: #576963; }

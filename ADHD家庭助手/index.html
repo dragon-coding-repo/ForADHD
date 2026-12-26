@@ -178,12 +178,13 @@ nav .ni.on{color:var(--primary);font-weight:700}
 .muted{color:var(--muted)} .small{font-size:12.5px}
 .center{text-align:center}
 </style>
+<link rel="stylesheet" href="family.css">
 </head>
 <body>
 <div id="app">
   <div class="topbar">
     <div style="display:flex;align-items:center">
-      <button class="backbtn hide" id="backBtn" onclick="goBack()">‹</button>
+      <button class="backbtn hide" id="backBtn" aria-label="返回" onclick="goBack()">‹</button>
       <div><div class="tt" id="tt">ADHD家庭助手</div><div class="sub" id="sub">让每一天更可预期</div></div>
     </div>
     <button class="ghost" id="topAct" onclick="openTimer()">计时器</button>
@@ -200,6 +201,7 @@ nav .ni.on{color:var(--primary);font-weight:700}
   <!-- ═══ 更多 ═══ -->
   <div class="view" id="v-more"></div>
 
+  <div class="view" id="v-family"></div>
   <nav><div class="navin">
     <button class="ni on" data-v="home" onclick="nav('home')"><span class="ic">🏠</span>今日</button>
     <button class="ni" data-v="checkin" onclick="nav('checkin')"><span class="ic">⭐</span>打卡</button>
@@ -215,6 +217,8 @@ nav .ni.on{color:var(--primary);font-weight:700}
   <div class="timer-num" id="tNum">25:00</div>
   <div class="timer-sub" id="tSub">先选一段时长 · 专注一段,休息一会</div>
   <div class="chips" style="justify-content:center;margin-bottom:14px">
+    <button class="chip" onclick="tPreset(2)">2分</button>
+    <button class="chip" onclick="tPreset(5)">5分</button>
     <button class="chip" onclick="tPreset(10)">10分</button>
     <button class="chip" onclick="tPreset(15)">15分</button>
     <button class="chip sel" id="p25" onclick="tPreset(25)">25分</button>
@@ -227,9 +231,13 @@ nav .ni.on{color:var(--primary);font-weight:700}
   <button class="btn plain hide" id="tDone" style="margin-top:10px" onclick="awardAfterTimer()">完成!给一个⭐</button>
 </div></div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="app_data.js"></script>
+<script src="family.js"></script>
+<script src="report-pdf.js"></script>
+<script src="backup.js"></script>
+<script src="family-ui.js"></script>
 <script>
 "use strict";
 /* ═══════════ state ═══════════ */
@@ -261,34 +269,82 @@ function seed(){
     fs:1
   };
 }
-let S;
-try{ S=JSON.parse(localStorage.getItem(KEY)) || seed(); }catch(e){ S=seed(); }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast("保存失败:存储空间不足"); } }
+let S, savedRaw, toastT;
+function readState(raw){
+  const next=JSON.parse(raw);
+  if(next && next.medLast===undefined) next.medLast={drug:""};
+  if(!validBackup(next)) throw new Error("invalid data");
+  return next;
+}
+function loadState(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw!==null) { S=readState(raw); savedRaw=raw; }
+    else { S=seed(); savedRaw=null; save(); }
+  }catch(e){ S=seed(); savedRaw=undefined; toast("读取失败，原数据已保留"); }
+}
+function save(replace=false){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(!replace && raw!==savedRaw){
+      const latest=readState(raw), old=readState(savedRaw);
+      // 同源练习页只会追加奖励。其他页面有独立修改时拒绝覆盖。
+      old.bonusStars=latest.bonusStars;
+      if(JSON.stringify(old)!==JSON.stringify(latest)){
+        S=latest; savedRaw=raw; render(); toast("其他页面已修改，请核对后重试"); return false;
+      }
+      S.bonusStars=latest.bonusStars;
+    }
+    const next=JSON.stringify(S);
+    localStorage.setItem(KEY,next);
+    savedRaw=next;
+    return true;
+  }catch(e){
+    if(savedRaw) S=readState(savedRaw);
+    toast("保存失败，请检查本地存储");
+    return false;
+  }
+}
+function syncState(){
+  try {
+    const raw=localStorage.getItem(KEY);
+    if(!raw || raw===savedRaw) return;
+    const latest=readState(raw);
+    const prev=readState(savedRaw);
+    prev.bonusStars=latest.bonusStars;
+    const bonusOnly=JSON.stringify(prev)===JSON.stringify(latest);
+    S=latest; savedRaw=raw;
+    if(!bonusOnly) clearFamilyDrafts();
+    if(!bonusOnly || cur==="home" || cur==="checkin") render();
+  }catch(e){ toast("无法同步其他页面的记录"); }
+}
+addEventListener("storage",e=>{if(e.key===KEY) syncState();});
+addEventListener("pageshow",syncState);
 
 function starCount(){ let n=0; for(const w in S.checks) for(const g in S.checks[w]) for(const b of S.checks[w][g]) if(b) n++; return n; }
 function bonusStars(){ return (S.bonusStars||[]).reduce((a,b)=>a+(b.amount||0),0); }
 function spent(){ return S.redemptions.reduce((a,r)=>a+r.cost,0); }
 function balance(){ return starCount()+bonusStars()-spent(); }
 
-let toastT;
 function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on");
   clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),1800); }
 
 /* ═══════════ navigation ═══════════ */
 let cur="home", bookChapter=-1;
-const TITLES={home:["ADHD家庭助手","让每一天更可预期"],checkin:["星星打卡","好行为,看得见"],log:["快速记录","几秒钟记一笔"],
+const TITLES={task:["作业闯关","一步一步，按自己的节奏"],aid:["家长情境急救箱","先稳住，再一起想办法"],growth:["成长周报","看看哪些努力值得肯定"],visit:["复诊报告","近四周 · 仅在本机生成"],home:["ADHD家庭助手","让每一天更可预期"],checkin:["星星打卡","好行为,看得见"],log:["快速记录","几秒钟记一笔"],
   book:["家庭指导手册","全文随身的版本"],more:["更多","课堂要点 · 求助 · 数据"]};
-function nav(v){ cur=v; bookChapter=-1;
+function nav(v){ clearInterval(taskTick); cur=v; bookChapter=-1;
   document.querySelectorAll(".view").forEach(x=>x.classList.remove("on"));
-  document.getElementById("v-"+v).classList.add("on");
+  const sub=["task","aid","growth","visit"].includes(v);
+  document.getElementById(sub?"v-family":"v-"+v).classList.add("on");
   document.querySelectorAll("nav .ni").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
-  document.getElementById("backBtn").classList.add("hide");
+  document.getElementById("backBtn").classList.toggle("hide",!sub);
   document.getElementById("topAct").style.display = (v==="home")?"":"none";
   render(); window.scrollTo(0,0); }
 function render(){
   const [tt,sub]=TITLES[cur]; document.getElementById("tt").textContent=tt; document.getElementById("sub").textContent=sub;
   if(cur==="home") renderHome(); else if(cur==="checkin") renderCheckin(); else if(cur==="log") renderLog();
-  else if(cur==="book") renderBook(); else renderMore();
+  else if(cur==="book") renderBook(); else if(cur==="more") renderMore(); else renderFamily();
 }
 
 /* ═══════════ 今日 ═══════════ */
@@ -301,6 +357,7 @@ function renderHome(){
   const sDone=sc.filter(Boolean).length, sTot=S.schedule.length;
   let h=`<div class="balance"><div class="num">${bal}<small>颗星</small></div><div class="lbl">当前可用星星</div>
     <div class="split"><div><b>${starCount()}</b>目标打卡</div><div><b>${bonusStars()}</b>游戏奖励</div><div><b>${spent()}</b>已兑换</div><div><b>${doneToday}/${goals.length}</b>今日目标</div></div></div>`;
+  h+=familyLinks();
   h+=`<div class="card"><h3>今日目标 <span class="more" onclick="nav('checkin')">去打卡 ›</span></h3>`;
   if(!goals.length) h+=`<div class="empty">还没有目标,去"打卡"里添加一个吧</div>`;
   goals.forEach(g=>{ const on=(((S.checks[tk]||{})[g.id]||[])[dow]);
@@ -319,10 +376,11 @@ function renderHome(){
   document.getElementById("v-home").innerHTML=h;
 }
 function toggleSched(i){ const dk=todayKey(); const a=S.scheduleChecks[dk]||(S.scheduleChecks[dk]=S.schedule.map(()=>false));
-  a[i]=!a[i]; save(); renderHome(); }
+  while(a.length < S.schedule.length) a.push(false);
+  a[i]=!a[i]; if(!save()) return; renderHome(); }
 function toggleStar(gid,dow,wk){
   const w=S.checks[wk]||(S.checks[wk]={}); const a=w[gid]||(w[gid]=[false,false,false,false,false,false,false]);
-  a[dow]=!a[dow]; save();
+  a[dow]=!a[dow]; if(!save()) return;
   toast(a[dow]?"⭐ +1,马上具体地表扬孩子!":"已取消");
   render();
 }
@@ -334,20 +392,17 @@ function renderCheckin(){
   if(!viewWeek) viewWeek=weekKey();
   const goals=S.goals.filter(g=>!g.archived);
   const w=S.checks[viewWeek]||{};
-  const prev=new Date(monday(new Date(viewWeek))); prev.setDate(prev.getDate()-7);
-  const next=new Date(monday(new Date(viewWeek))); next.setDate(next.getDate()+7);
   const isCur=viewWeek===weekKey();
   let h=`<div class="weeknav"><button onclick="shiftWeek(-1)">‹</button><span class="wk">${viewWeek} 那一周</span>
     <button onclick="shiftWeek(1)" ${isCur?'disabled style="opacity:.35"':""}>›</button></div>`;
   h+=`<div class="card"><table class="grid"><tr><th style="text-align:left">目标</th>${wd.map((d,i)=>{
-      const dt=new Date(monday(new Date(viewWeek))); dt.setDate(dt.getDate()+i);
       return `<th>${d}</th>`;}).join("")}<th>周</th></tr>`;
   goals.forEach(g=>{ const arr=w[g.id]||[false,false,false,false,false,false,false];
     const sum=arr.filter(Boolean).length;
     h+=`<tr><td class="gname">${esc(g.name)}</td>${arr.map((b,i)=>{
-      const dt=new Date(monday(new Date(viewWeek))); dt.setDate(dt.getDate()+i);
-      const fut=dt>new Date();
-      return `<td><button class="star ${b?"on":""} ${isCur&&todayKey(dt)===todayKey()?"today":""}"
+      const dt=Family.offset(viewWeek,i);
+      const fut=dt>todayKey();
+      return `<td><button class="star ${b?"on":""} ${isCur&&dt===todayKey()?"today":""}"
         ${fut?'disabled style="opacity:.35"':""} onclick="toggleStar('${g.id}',${i},'${viewWeek}')">★</button></td>`;}).join("")}
       <td class="sum">${sum}</td></tr>`;
   });
@@ -380,24 +435,24 @@ function renderCheckin(){
   }
   document.getElementById("v-checkin").innerHTML=h;
 }
-function shiftWeek(n){ const d=monday(new Date(viewWeek)); d.setDate(d.getDate()+7*n); const k=todayKey(d);
+function shiftWeek(n){ const k=Family.offset(viewWeek,7*n);
   if(k>weekKey()) return; viewWeek=k; renderCheckin(); }
 function addGoal(){ const v=document.getElementById("newGoal").value.trim(); if(!v) return;
-  S.goals.push({id:uid(),name:v}); save(); toast("目标已添加"); renderCheckin(); }
+  S.goals.push({id:uid(),name:v}); if(!save()) return; toast("目标已添加"); renderCheckin(); }
 function archiveGoal(id){ const g=S.goals.find(x=>x.id===id); if(!g) return;
   if(g.archived){ if(confirm("彻底删除该目标及其打卡记录?")){ S.goals=S.goals.filter(x=>x.id!==id);
-      for(const w in S.checks) delete S.checks[w][id]; save(); renderCheckin(); } }
-  else { g.archived=true; save(); renderCheckin(); } }
+      for(const w in S.checks) delete S.checks[w][id]; if(!save()) return; renderCheckin(); } }
+  else { g.archived=true; if(!save()) return; renderCheckin(); } }
 function addReward(){ const n=document.getElementById("newReward").value.trim();
   const c=parseInt(document.getElementById("newRewardCost").value,10);
-  if(!n||!(c>0)){ toast("请填写奖励名称和星星数"); return; }
-  S.rewards.push({id:uid(),name:n,cost:c}); save(); toast("奖励已加入菜单"); renderCheckin(); }
+  if(!n||!(c>0)||!Number.isSafeInteger(c)){ toast("请填写奖励名称和星星数"); return; }
+  S.rewards.push({id:uid(),name:n,cost:c}); if(!save()) return; toast("奖励已加入菜单"); renderCheckin(); }
 function redeem(id){ const r=S.rewards.find(x=>x.id===id); if(!r||r.done) return;
   if(balance()<r.cost){ toast("星星还不够,继续加油"); return; }
-  r.done=true; S.redemptions.push({ts:Date.now(),id,name:r.name,cost:r.cost}); save();
+  r.done=true; S.redemptions.push({ts:Date.now(),id,name:r.name,cost:r.cost}); if(!save()) return;
   toast("已兑换:"+r.name+" 🎉"); renderCheckin(); }
 function unredeem(id){ const r=S.rewards.find(x=>x.id===id); if(!r) return;
-  r.done=false; S.redemptions=S.redemptions.filter(x=>x.id!==id); save(); renderCheckin(); }
+  r.done=false; S.redemptions=S.redemptions.filter(x=>x.id!==id); if(!save()) return; renderCheckin(); }
 
 /* ═══════════ 记录 ═══════════ */
 let logTab="behavior", bSel={scene:"",behavior:"",response:""};
@@ -450,7 +505,7 @@ function saveBehavior(){
   if(!bSel.behavior){ toast("先选一个行为"); return; }
   const note=bSel.note||(document.getElementById("bNote")||{}).value||"";
   S.behavior.push({id:uid(),ts:Date.now(),scene:bSel.scene,behavior:bSel.behavior,response:bSel.response,note});
-  save(); bSel={scene:"",behavior:"",response:""}; toast("已记录 ✓"); renderLog();
+  if(!save()) return; bSel={scene:"",behavior:"",response:""}; toast("已记录 ✓"); renderLog();
 }
 function behaviorList(){
   if(!S.behavior.length) return `<div class="card"><div class="empty">还没有记录 · 好行为也值得记下来</div></div>`;
@@ -465,22 +520,22 @@ function behaviorList(){
         <button class="del" onclick="delBehavior('${b.id}')">删除</button></div>`; }); });
   return h+`</div>`;
 }
-function delBehavior(id){ S.behavior=S.behavior.filter(b=>b.id!==id); save(); renderLog(); }
+function delBehavior(id){ S.behavior=S.behavior.filter(b=>b.id!==id); if(!save()) return; renderLog(); }
 function saveMed(){
   const drug=document.getElementById("mDrug").value.trim(), time=document.getElementById("mTime").value||"";
   const appEl=document.querySelector("#mApp .sel"); const app=appEl?appEl.textContent:"一般";
   const note=document.getElementById("mNote").value.trim();
   S.meds.push({id:uid(),date:todayKey(),time,drug,appetite:app,note});
-  S.medLast={drug}; save(); toast("已记录 ✓"); renderLog();
+  S.medLast={drug}; if(!save()) return; toast("已记录 ✓"); renderLog();
 }
-function delMed(id){ S.meds=S.meds.filter(m=>m.id!==id); save(); renderLog(); }
+function delMed(id){ S.meds=S.meds.filter(m=>m.id!==id); if(!save()) return; renderLog(); }
 function editSchedule(){ /* via checkin view: simple prompt-based editor */
   const cur=S.schedule.map(x=>x.time+" "+x.item).join("\n");
   const v=prompt("每行一项,格式:时间 内容(例:18:00 作业时间)", cur);
   if(v===null) return;
   S.schedule=v.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
     const m=l.match(/^(\d{1,2}[:：]\d{2})\s*(.+)$/); return m?{time:m[1].replace("：",":"),item:m[2]}:{time:"",item:l}; });
-  save(); render();
+  if(!save()) return; render();
 }
 
 /* ═══════════ 手册 ═══════════ */
@@ -518,8 +573,8 @@ function renderBook(){
   }
 }
 function openChapter(i){ bookChapter=i; document.getElementById("backBtn").classList.remove("hide"); renderBook(); window.scrollTo(0,0); }
-function setFont(v){ S.fs=v; save(); renderBook(); }
-function goBack(){ if(cur==="book"&&bookChapter>=0){ bookChapter=-1; document.getElementById("backBtn").classList.add("hide"); renderBook(); } else nav("home"); }
+function setFont(v){ S.fs=v; if(!save()) return; renderBook(); }
+function goBack(){ if(cur==="visit") return nav("growth"); if(cur==="book"&&bookChapter>=0){ bookChapter=-1; document.getElementById("backBtn").classList.add("hide"); renderBook(); } else nav("home"); }
 
 /* ═══════════ 更多 ═══════════ */
 function renderMore(){
@@ -545,42 +600,73 @@ function renderMore(){
   document.getElementById("v-more").innerHTML=h;
 }
 function exportData(){
-  const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});
+  syncState();
+  let contents;
+  try { contents=savedRaw===undefined ? localStorage.getItem(KEY) : JSON.stringify(S,null,1); }
+  catch(e){ toast("读取失败，请检查本机存储"); return; }
+  if(!contents){ toast("没有可导出的数据"); return; }
+  const blob=new Blob([contents],{type:"application/json"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="ADHD家庭助手备份_"+todayKey()+".json"; a.click(); URL.revokeObjectURL(a.href); toast("已导出备份文件");
+}
+function replaceState(next){
+  const prior=S;
+  S=next;
+  if(!save(true)) { S=prior; return false; }
+  viewWeek=undefined;
+  bSel={scene:"",behavior:"",response:""};
+  clearFamilyDrafts();
+  tReset(); closeTimer(); nav("home");
+  return true;
 }
 function importData(input){
   const f=input.files[0]; if(!f) return;
   const r=new FileReader();
-  r.onload=()=>{ try{ const d=JSON.parse(r.result);
-      if(!d||d.v!==1||!("goals" in d)) throw 0;
-      if(!confirm("导入将覆盖当前数据,继续?")) return;
-      S=d; save(); toast("导入成功"); nav("home");
-    }catch(e){ toast("文件格式不对,导入失败"); } };
+  r.onerror=()=>toast("文件读取失败");
+  r.onload=()=>{
+    let d;
+    try{ d=JSON.parse(r.result); if(!validBackup(d)) throw new Error(); }
+    catch(e){ toast("备份不完整，已保留原数据"); return; }
+    if(confirm("导入将覆盖当前数据，建议先导出备份。继续？") && replaceState(d)) toast("导入成功");
+  };
   r.readAsText(f); input.value="";
 }
-function resetAll(){ if(confirm("确定清空全部数据?此操作不可恢复(建议先导出备份)")&&confirm("再次确认:清空全部数据?")){ S=seed(); save(); nav("home"); toast("已清空"); } }
+function resetAll(){
+  if(confirm("确定清空全部助手数据？建议先导出备份。") && confirm("再次确认清空助手记录？") && replaceState(seed())) toast("已清空");
+}
 
 /* ═══════════ timer ═══════════ */
-let tDur=25*60, tLeft=25*60, tRun=null;
+let tDur=25*60, tLeft=25*60, tRun=null, tEnd=0;
 function fmt(s){ return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
-function tDraw(){ document.getElementById("tNum").textContent=fmt(tLeft);
-  document.getElementById("tSub").textContent=tRun?"专注中 · 中途尽量不打扰孩子":(tLeft===tDur?"先选一段时长 · 专注一段,休息一会":"已暂停"); }
-function tPreset(m){ if(tRun) return; tDur=m*60; tLeft=tDur; tDraw();
-  ["p25"].forEach(id=>document.getElementById(id)&&document.getElementById(id).classList.remove("sel"));
-  document.querySelectorAll(".mask .chip").forEach(c=>{ if(c.textContent===m+"分") c.classList.add("sel"); }); }
-function tToggle(){ const btn=document.getElementById("tToggle");
-  if(tRun){ clearInterval(tRun); tRun=null; btn.textContent="继续"; tDraw(); return; }
-  if(tLeft<=0) tLeft=tDur;
-  btn.textContent="暂停";
-  tRun=setInterval(()=>{ tLeft--; if(tLeft<=0){ clearInterval(tRun); tRun=null;
-      btn.textContent="开始专注"; document.getElementById("tDone").classList.remove("hide");
-      document.getElementById("tSub").textContent="这段专注完成啦!";
-      try{ navigator.vibrate&&navigator.vibrate([200,100,200]); }catch(e){}
-      beep(); tLeft=0; }
-    tDraw(); },1000); tDraw(); }
-function tReset(){ if(tRun){clearInterval(tRun);tRun=null;} tLeft=tDur; document.getElementById("tToggle").textContent="开始专注";
-  document.getElementById("tDone").classList.add("hide"); tDraw(); }
+function tDraw(){
+  document.getElementById("tNum").textContent=fmt(tLeft);
+  document.getElementById("tSub").textContent=tRun?"专注中 · 中途尽量不打扰孩子":!tLeft?"这段专注完成啦!":tLeft===tDur?"先选一段时长 · 专注一段,休息一会":"已暂停";
+  document.getElementById("tToggle").textContent=tRun?"暂停":tLeft && tLeft<tDur?"继续":"开始专注";
+  document.getElementById("tDone").classList.toggle("hide",tLeft!==0);
+}
+function tPreset(m){
+  if(tRun) return;
+  tDur=m*60; tReset();
+  document.querySelectorAll(".mask .chip").forEach(c=>c.classList.toggle("sel",c.textContent===m+"分"));
+}
+function tTick(){
+  if(!tRun) return;
+  tLeft=Math.max(0,Math.ceil((tEnd-Date.now())/1000));
+  if(!tLeft){
+    clearInterval(tRun); tRun=null;
+    try{ navigator.vibrate&&navigator.vibrate([200,100,200]); }catch(e){}
+    beep();
+  }
+  tDraw();
+}
+function tToggle(){
+  if(tRun){ tTick(); clearInterval(tRun); tRun=null; tDraw(); return; }
+  if(!tLeft) tLeft=tDur;
+  tEnd=Date.now()+tLeft*1000;
+  tRun=setInterval(tTick,250); tDraw();
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ tTick(); syncState(); } });
+function tReset(){ clearInterval(tRun); tRun=null; tLeft=tDur; tDraw(); }
 function beep(){ try{ const c=new (window.AudioContext||window.webkitAudioContext)(); const o=c.createOscillator(),g=c.createGain();
   o.connect(g); g.connect(c.destination); o.frequency.value=880; g.gain.setValueAtTime(.2,c.currentTime);
   g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.8); o.start(); o.stop(c.currentTime+.8); }catch(e){} }
@@ -593,6 +679,7 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
 
+loadState();
 nav("home");
 </script>
 </body>

@@ -1,0 +1,21 @@
+<view class="flow">
+  <view class="card" wx:if="{{!tip}}">
+    <view class="card-title">现在遇到什么困难？</view>
+    <button class="rowitem scene" wx:for="{{tips}}" wx:key="title" data-i="{{index}}" bindtap="choose">
+      <view class="grow">{{item.title}}<view class="small muted">{{item.tag}}</view></view>›
+    </button>
+  </view>
+  <view class="card" wx:else>
+    <button class="text-action" data-i="-1" bindtap="choose">‹ 全部情境</button>
+    <view class="heading">{{tip.title}}</view><view class="sub">{{tip.tag}} · 手册 {{tip.ref}}</view>
+    <view class="quote">可以这样说<view>“{{tip.say}}”</view></view>
+    <view wx:for="{{tip.steps}}" wx:key="*this" class="advice"><text>{{index+1}}</text>{{item}}</view>
+    <button class="btn plain" wx:if="{{index === 1}}" bindtap="task">一起拆分作业</button>
+    <button class="btn" bindtap="log">记下这次观察</button>
+  </view>
+  <view class="card safety">
+    <view class="card-title">需要即时帮助？</view>{{emergency}}
+    <view class="phones"><button data-phone="120" bindtap="call">急救 120</button><button data-phone="110" bindtap="call">报警 110</button>
+    <button data-phone="12356" bindtap="call">心理援助 12356</button></view>
+  </view>
+</view>

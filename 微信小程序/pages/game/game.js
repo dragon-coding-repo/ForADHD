@@ -47,8 +47,29 @@ Page({
     this.newSession(mode);
   },
   onUnload() { this.cleanupAll(); },
-  onHide() { this.cleanupAll(); },
+  onHide() { this.hidden = true; this.cleanupAll(); },
+  onShow() {
+    if (!this.hidden || !this.E) return;
+    this.hidden = false;
+    if (this.data.stage === "end") {
+      if (!this.data.breathDone) this.runBreath();
+      return;
+    }
+    if (this.timeUp()) { this.endSession(false); return; }
+    if (this.data.stage === "play") {
+      // 恢复未结束的一轮，保留已获连击、血量和已经展示过的序列。
+      this.setData({ flyItems: [], flipBanner: false });
+      if (this.E.mode === "stroop") {
+        if (this.E.locked) this.stroopNext();
+      } else if (this.E.mode === "simon") {
+        if (!this.data.showRetry) this.simonRound(this.E.seq);
+        else this.setData({ pads: [false, false, false, false] });
+      } else this.startLight();
+    }
+    if (this.data.stage !== "end") this.startTick();
+  },
   cleanupAll() {
+    if (this.E && this.E.stimT) clearTimeout(this.E.stimT);
     (this.cleanups || []).forEach(f => { try { f(); } catch (e) {} });
     this.cleanups = [];
     this.stopTick();
@@ -59,6 +80,7 @@ Page({
 
   newSession(mode) {
     const d = diff(this.G.age);
+    this.cleanupAll();
     this.E = {
       mode, rounds: 0, hits: 0, trials: 0, shows: 0,
       endsAt: Date.now() + this.G.sessionMin * 60000,
@@ -74,12 +96,14 @@ Page({
   },
   startTick() {
     this.stopTick();
-    this.tick = setInterval(() => {
+    const draw = () => {
       const left = this.E.endsAt - Date.now();
-      const pct = Math.max(0, Math.min(100, left / (this.G.sessionMin * 600) / 10));
+      const pct = Math.max(0, Math.min(100, left / (this.G.sessionMin * 600)));
       this.setData({ timePct: pct, minsLeft: Math.max(0, Math.ceil(left / 60000)) });
       if (left <= 0) this.endSession(false);
-    }, 1000);
+    };
+    this.tick = setInterval(draw, 1000);
+    draw();
   },
   stopTick() { if (this.tick) { clearInterval(this.tick); this.tick = null; } },
   timeUp() { return Date.now() >= this.E.endsAt; },
@@ -140,9 +164,9 @@ Page({
     this.setData({ pads: [false, false, false, false], simonMsg: "准备…", showRetry: false });
     this.simonRound();
   },
-  simonRound() {
+  simonRound(resumeSeq) {
     const E = this.E, d = diff(this.G.age);
-    const seq = Array.from({ length: E.len }, () => Math.floor(Math.random() * 4));
+    const seq = resumeSeq || Array.from({ length: E.len }, () => Math.floor(Math.random() * 4));
     E.seq = seq; E.pos = 0; E.locked = true;
     this.setData({ simonMsg: "第 " + (E.rounds + 1) + " 轮 · " + E.len + " 颗星 · 看好了…", showRetry: false, pads: [false, false, false, false] });
     seq.forEach((p, i) => {
@@ -275,8 +299,9 @@ Page({
     const E = this.E;
     E.rounds += 1;
     audio.win();
-    this.stopTick();
+    this.cleanupKeepEnd();
     if (this.timeUp()) { this.endSession(false); return; }
+    this.startTick();
     const title = winTitle || "第 " + E.rounds + " 轮完成!";
     this.setData({
       stage: "round", roundTitle: title,
@@ -284,6 +309,7 @@ Page({
     });
   },
   playAgain() { // 与网页版一致:继续当前会话(序列长度、轮次延续),而非重置
+    if (this.timeUp()) { this.endSession(false); return; }
     this.setData({ stage: "play" });
     this.startGame(this.E.mode); // 以引擎状态为准,而非可能过期的视图层mode
     this.startTick();
@@ -291,7 +317,7 @@ Page({
   endEarly() { this.endSession(true); },
   endSession(early) {
     const E = this.E;
-    if (!E) return;
+    if (!E || this.data.stage === "end") return;
     this.cleanupKeepEnd();
     let stars = E.rounds >= 1 ? 1 : 0;
     if (E.rounds >= 3) stars = 2;
@@ -316,6 +342,7 @@ Page({
     this.runBreath();
   },
   cleanupKeepEnd() {
+    if (this.E && this.E.stimT) clearTimeout(this.E.stimT);
     (this.cleanups || []).forEach(f => { try { f(); } catch (e) {} });
     this.cleanups = [];
     this.stopTick();
@@ -366,7 +393,7 @@ Page({
     const h = this.G.history[0];
     if (!h || h.claimed) return;
     const SApp = store.loadApp();
-    store.addBonus(SApp, h.stars, "专注力练习");
+    if (!store.addBonus(SApp, h.stars, "专注力练习", h.id)) { this.setData({ claimW: 0 }); return; }
     h.claimed = true;
     this.G.claimed = (this.G.claimed || 0) + h.stars;
     store.saveGame(this.G);

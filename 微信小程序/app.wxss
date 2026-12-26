@@ -84,3 +84,16 @@ button::after { border: none; }
   background: rgba(255, 255, 255, 0.12); color: #fff; border-radius: 32rpx;
   padding: 10rpx 24rpx; font-size: 25rpx; line-height: 1.6;
 }
+
+/* 作业、家长指导与报告 */
+.flow { padding-bottom: 48rpx; word-break: break-all; }
+.flow .btn, .flow .field, .flow .btnrow { margin-top: 24rpx; }
+.flow .btnrow .btn { margin-top: 0; padding-left: 12rpx; padding-right: 12rpx; }
+.flow .chip { padding: 12rpx 20rpx; }
+.flow .field-label { color: #456058; font-size: 28rpx; }
+.flow textarea { box-sizing: border-box; width: 100%; height: 152rpx; }
+.flow .sub { font-size: 25rpx; color: #576963; margin: 18rpx 0; }
+.flow .quote { padding: 28rpx; border-radius: 24rpx; margin: 30rpx 0; line-height: 1.7; background: #E7F3EF; color: #165749; }
+.flow .text-action { padding: 24rpx 0; color: #116B59; font-size: 30rpx; }
+.flow .note { white-space: pre-wrap; font-size: 28rpx; margin: 16rpx 0; line-height: 1.7; }
+.flow .heading { font-weight: bold; font-size: 34rpx; margin-top: 24rpx; }

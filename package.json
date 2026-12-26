@@ -1,0 +1,11 @@
+{
+  "name": "foradhd-family",
+  "private": true,
+  "scripts": {
+    "sync": "node tools/sync.js",
+    "test": "node tools/sync.js --check && node --test tools/family.test.js && node ADHD家庭助手/功能测试.js && node 专注力小游戏/功能测试.js && node 微信小程序/tools/check_mp.js && node 微信小程序/tools/test_mp_logic.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

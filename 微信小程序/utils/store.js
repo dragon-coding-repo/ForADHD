@@ -55,13 +55,26 @@ function seedApp() {
 function loadApp() {
   try {
     const v = wx.getStorageSync(APPKEY);
-    if (v && v.v === 1 && v.goals) return v;
-  } catch (e) {}
-  const s = seedApp();
-  saveApp(s);
-  return s;
+    if (v && v.v === 1 && Array.isArray(v.goals)) return v;
+    if (v) throw new Error("无法识别的数据");
+    const s = seedApp();
+    saveApp(s);
+    return s;
+  } catch (e) {
+    wx.showToast({ title: "读取失败，请重试，原记录已保留", icon: "none" });
+    return Object.assign(seedApp(), { readOnly: true });
+  }
 }
-function saveApp(s) { try { wx.setStorageSync(APPKEY, s); } catch (e) {} }
+function saveApp(s) {
+  try {
+    if (s.readOnly) throw new Error("只读");
+    wx.setStorageSync(APPKEY, s);
+    return true;
+  } catch (e) {
+    wx.showToast({ title: "保存失败，请检查本机存储", icon: "none" });
+    return false;
+  }
+}
 
 function seedGame() {
   return {
@@ -87,9 +100,10 @@ function starCount(S) {
 function bonusCount(S) { return (S.bonusStars || []).reduce((a, b) => a + (b.amount || 0), 0); }
 function spent(S) { return S.redemptions.reduce((a, r) => a + r.cost, 0); }
 function balance(S) { return starCount(S) + bonusCount(S) - spent(S); }
-function addBonus(S, amount, src) {
-  S.bonusStars = (S.bonusStars || []).concat([{ ts: Date.now(), amount, src: src || "专注力练习" }]);
-  saveApp(S);
+function addBonus(S, amount, src, session) {
+  if (session && (S.bonusStars || []).some(b => b.session === session)) return true;
+  S.bonusStars = (S.bonusStars || []).concat([{ ts: Date.now(), amount, src: src || "专注力练习", session }]);
+  return saveApp(S);
 }
 
 // 行为记录快捷标签(与网页版一致)
